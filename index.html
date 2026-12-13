@@ -1,6 +1,93 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>RealReferral PRO V54 - Daily Tasks Fixed</title>
+  // ===== REFERRAL FIX - REAL JOIN TRACKING - PROFESSIONAL =====
+function getStartParam(){
+  // Telegram: https://t.me/realreferralAdsbot?start=7741288581
+  // start = ID na wanda ya invite
+  let tg = window.Telegram?.WebApp?.initDataUnsafe;
+  if(tg && tg.start_param) return tg.start_param.replace('ref_','').replace('start_','');
+  let url = new URLSearchParams(window.location.search);
+  if(url.get('start')) return url.get('start');
+  if(url.get('tgWebAppStartParam')) return url.get('tgWebAppStartParam');
+  return null;
+}
+
+function initReferralSystem(){
+  let myIdStr = String(myId);
+  let referrerId = getStartParam();
+  let myReferrerKey = 'myReferrer_'+myIdStr;
+
+  // 1. IDAN NI NA SHIGO TA LINK NA WANI - AJIYE SHI - KADA A MAI MAITA
+  if(referrerId && referrerId !== myIdStr && !localStorage.getItem(myReferrerKey)){
+    localStorage.setItem(myReferrerKey, referrerId);
+    // Tura zuwa referrer - Supabase
+    saveReferralToDB(referrerId, myIdStr);
+  }
+
+  // 2. NUNA REFERRALS DINA NA GASKE
+  drawRealReferrals();
+}
+
+async function saveReferralToDB(referrerId, newUserId){
+  // Local - Don referrer ya gani nan take
+  let key = 'referrals_'+referrerId;
+  let list = JSON.parse(localStorage.getItem(key) || '[]');
+  let exists = list.find(r => String(r.id) === String(newUserId));
+  if(!exists){
+    list.unshift({id:newUserId, name:'User #'+String(newUserId).slice(-4), time:Date.now(), joined:true});
+    localStorage.setItem(key, JSON.stringify(list));
+    // Bada +10 ga referrer - Idan shi ne yake duba yanzu
+    // Idan kana duba naka account, za ka gani nan take
+  }
+  // Supabase - Don ya zauna har abada
+  if(supa){
+    try{
+      await supa.from('referrals').insert([{referrer_id: Number(referrerId), referred_id: Number(newUserId), created_at: new Date().toISOString()}]);
+      // Bada +10 ga referrer a DB
+      let {data} = await supa.from('ads').select('*').limit(1); // keep connection alive
+    }catch(e){ console.log('referral db', e); }
+  }
+}
+
+function drawRealReferrals(){
+  let el = document.getElementById('refList');
+  if(!el) return;
+  // Nemo referrals dina
+  let myReferrals = JSON.parse(localStorage.getItem('referrals_'+myId) || '[]');
+  // Nemo daga Supabase kuma
+  loadReferralsFromDB().then(dbList => {
+    let all = [...myReferrals];
+    dbList.forEach(r => { if(!all.find(x=>String(x.id)===String(r.referred_id))) all.push({id:r.referred_id, name:'User #'+String(r.referred_id).slice(-4), time:new Date(r.created_at).getTime()}) });
+    if(all.length===0){
+      el.innerHTML = `<div class="card-pro" style="text-align:center;padding:20px"><b>No referrals yet</b><br><small style="color:#6B7A90">Share your link - When someone joins via your link, they will appear here instantly +10 Points each</small><div style="margin-top:10px;background:#ECFDF5;border:1px solid #A7F3D0;border-radius:10px;padding:10px"><b style="color:#0FA958;font-size:12px">Your Link: https://t.me/realreferralAdsbot?start=${myId}</b></div></div>`;
+      return;
+    }
+    el.innerHTML = all.map(r => {
+      let timeAgo = r.time ? new Date(r.time).toLocaleString() : 'Just now';
+      return `<div class="item-pro"><div><div class="t">User #${String(r.id).slice(-4)} • Joined ✓</div><div class="m">Joined via your link • ${timeAgo}</div></div><span class="badge-pro" style="background:var(--green)">+10</span></div>`;
+    }).join('') + `<div style="text-align:center;margin-top:10px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;padding:10px"><b style="font-size:12px">Total: ${all.length} Referrals • Earned: ${all.length*10} Points</b></div>`;
+  });
+}
+
+async function loadReferralsFromDB(){
+  if(!supa) return [];
+  try{
+    let {data} = await supa.from('referrals').select('*').eq('referrer_id', Number(myId)).order('created_at',{ascending:false});
+    return data || [];
+  }catch(e){ return []; }
+}
+
+// UPDATE REF LINK - Don ya zama naka ID - Ba hardcoded 7741288581 ba
+function updateMyRefLink(){
+  let refEl = document.getElementById('ref');
+  if(refEl) refEl.innerText = `https://t.me/realreferralAdsbot?start=${myId}`;
+}
+
+// Kira a kasa
+updateMyRefLink();
+initReferralSystem();
+setInterval(drawRealReferrals, 3000); // Refresh kowane 3s - Idan wani ya join, za ka gani nan take
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">

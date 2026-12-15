@@ -1,62 +1,53 @@
-const TelegramBot = require('node-telegram-bot-api');
-const bot = new TelegramBot(process.env.BOT_TOKEN);
-const APP_URL = "https://realreferral-bot.vercel.app";
+// BOT V55 - PAY CONFIRMED = POINTS - STARS GO TO BOT BALANCE - YOU WITHDRAW TO WALLET
+const { Telegraf } = require('telegraf');
+const { createClient } = require('@supabase/supabase-js');
 
-// CHANNEL DINKA - Mai makon @realreferralBotads / A_ToolsX
-const CHANNEL_ID = "@realreferralBotads"; // Sunan username idan kana dashi
-const CHANNEL_LINK = "https://t.me/+Rwe4riOGKPszMTI0"; // Link dinka na Invite
+const bot = new Telegraf(process.env.BOT_TOKEN);
+const supa = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
 
-let referrals = {};
-
-module.exports = async (req, res) => {
-  if (req.method === 'GET') return res.status(200).send('Bot is Running!');
-
-  if (req.method === 'POST') {
-    const msg = req.body.message;
-    if (!msg) return res.status(200).send('ok');
-    const chatId = msg.chat.id;
-    const text = msg.text || '';
-
-    if (text.startsWith('/start')) {
-
-      // Tilasta shiga Channel DINKA (ba A_ToolsX ba)
-      try {
-        const member = await bot.getChatMember(CHANNEL_ID, chatId);
-        if (member.status === 'left' || member.status === 'kicked') {
-          return await bot.sendMessage(chatId,
-`👋 Dole ka shiga Channel dinmu kafin ka ci gaba!`, {
-            reply_markup: {
-              inline_keyboard: [
-                [{ text: '📢 Shiga Channel', url: CHANNEL_LINK }],
-                [{ text: '✅ Na Shiga', callback_data: 'check' }]
-              ]
-            }
-          });
-        }
-      } catch (e) {
-        // Idan bot baya cikin channel, kar ya hana - ya wuce
-        console.log("Channel check failed, skipping");
-      }
-
-      const args = text.split(' ');
-      const referrerId = args[1];
-      if (referrerId && referrerId!= chatId) {
-        if (!referrals[referrerId]) referrals[referrerId] = 0;
-        referrals[referrerId] += 1;
-      }
-
-      return await bot.sendMessage(chatId,
-`Welcome to RealReferral! 🎉
-
-ID: ${chatId}
-Link: https://t.me/realreferralAdsbot?start=${chatId}
-
-Tap Open App!`, {
-        reply_markup: {
-          inline_keyboard: [[{ text: "🚀 Open App", web_app: { url: APP_URL } }]]
-        }
-      });
-    }
-    return res.status(200).send('ok');
+bot.start(async (ctx) => {
+  const payload = ctx.startPayload || "";
+  // BUY DA FARKO - KAFIN KOMAI
+  if(payload.startsWith('buy_')){
+    const parts = payload.split('_');
+    const points = parseInt(parts[1]);
+    const stars = parseInt(parts[2]);
+    await ctx.replyWithInvoice({
+      title: `${points} Points - RealReferral PRO`,
+      description: `Buy ${points} Points - Pay ${stars} Stars - After payment, Points appear in app`,
+      payload: `buy_${points}_${ctx.from.id}`,
+      provider_token: "",
+      currency: "XTR",
+      prices: [{ label: `${points} Points`, amount: stars }],
+    });
+    return;
   }
-};
+  await ctx.reply('Welcome to RealReferral PRO! Tap Open App to start.', {
+    reply_markup: { inline_keyboard: [[{ text: '📱 OPEN APP', web_app: { url: 'https://realreferral-bot.vercel.app' } }]] }
+  });
+});
+
+bot.on('pre_checkout_query', (ctx) => ctx.answerPreCheckoutQuery(true));
+
+bot.on('successful_payment', async (ctx) => {
+  const pay = ctx.message.successful_payment;
+  const payload = pay.invoice_payload;
+  const parts = payload.split('_');
+  const points = parseInt(parts[1]);
+  const userId = parseInt(parts[2]);
+  const starsPaid = pay.total_amount;
+  let finalPoints = points;
+  if(points >= 2500) finalPoints += 500;
+  try{
+    const { data } = await supa.from('users').select('balance').eq('id', userId).single();
+    const oldBal = data?.balance || 307;
+    await supa.from('users').upsert({ id: userId, balance: oldBal + finalPoints, updated_at: new Date().toISOString() });
+    await supa.from('payments').insert([{ user_id: userId, points: finalPoints, stars: starsPaid, payload: payload }]);
+  }catch(e){ console.log(e); }
+  await ctx.reply(
+    `✅ PAYMENT CONFIRMED!\n\n⭐ You paid: ${starsPaid} Stars\n💎 You got: ${finalPoints} Points\n\nTap Open App to see your Points 👇`,
+    { reply_markup: { inline_keyboard: [[{ text: '📱 OPEN APP - SEE MY POINTS', web_app: { url: 'https://realreferral-bot.vercel.app' } }]] } }
+  );
+});
+
+module.exports = bot;

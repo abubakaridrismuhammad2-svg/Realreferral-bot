@@ -1,4 +1,4 @@
-// BOT V55 - PAY CONFIRMED = POINTS - STARS GO TO BOT BALANCE - YOU WITHDRAW TO WALLET
+// BOT V55.2 - VERCEL WEBHOOK FIX - WANNAN ZAI AMSA 100%
 const { Telegraf } = require('telegraf');
 const { createClient } = require('@supabase/supabase-js');
 
@@ -7,7 +7,6 @@ const supa = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
 
 bot.start(async (ctx) => {
   const payload = ctx.startPayload || "";
-  // BUY DA FARKO - KAFIN KOMAI
   if(payload.startsWith('buy_')){
     const parts = payload.split('_');
     const points = parseInt(parts[1]);
@@ -44,10 +43,22 @@ bot.on('successful_payment', async (ctx) => {
     await supa.from('users').upsert({ id: userId, balance: oldBal + finalPoints, updated_at: new Date().toISOString() });
     await supa.from('payments').insert([{ user_id: userId, points: finalPoints, stars: starsPaid, payload: payload }]);
   }catch(e){ console.log(e); }
-  await ctx.reply(
-    `✅ PAYMENT CONFIRMED!\n\n⭐ You paid: ${starsPaid} Stars\n💎 You got: ${finalPoints} Points\n\nTap Open App to see your Points 👇`,
+  await ctx.reply(`✅ PAYMENT CONFIRMED!\n\n⭐ You paid: ${starsPaid} Stars\n💎 You got: ${finalPoints} Points\n\nTap Open App to see your Points 👇`,
     { reply_markup: { inline_keyboard: [[{ text: '📱 OPEN APP - SEE MY POINTS', web_app: { url: 'https://realreferral-bot.vercel.app' } }]] } }
   );
 });
 
-module.exports = bot;
+// WANNAN SHI NE FIX - VERCEL HANDLER
+module.exports = async (req, res) => {
+  try {
+    if(req.method === 'GET'){
+      res.status(200).send('Bot is running - Webhook OK');
+      return;
+    }
+    await bot.handleUpdate(req.body);
+    res.status(200).send('OK');
+  } catch(e){
+    console.log(e);
+    res.status(200).send('OK');
+  }
+};

@@ -3,7 +3,7 @@ export default async function handler(req, res) {
   try {
     const BOT_TOKEN = process.env.BOT_TOKEN; // Saka a Vercel Env
     const APP_URL = "https://realreferral-bot.vercel.app";
-    const SUPA_URL = "https://YOUR_SUPABASE_ID.supabase.co";
+    const SUPA_URL = "https://7741288581.supabase.co";
     const SUPA_KEY = process.env.SUPABASE_KEY; // Saka a Vercel Env
 
     const msg = req.body.message;

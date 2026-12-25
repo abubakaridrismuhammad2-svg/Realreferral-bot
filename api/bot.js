@@ -31,7 +31,36 @@ export default async function handler(req, res) {
       }
     }
     // --- KARSHEN GYARA ---
+// --- TESTPAY ---
+if (text === "/testpay" && userId === 7741288581) {
+  try {
+    const r = await fetch(`${SUPA_URL}/rest/v1/users?id=eq.${userId}&select=balance`, {
+      headers: { 'apikey': SUPA_KEY, 'Authorization': `Bearer ${SUPA_KEY}` }
+    });
+    const rows = await r.json();
+    const oldBal = rows[0]?.balance || 0;
+    const newBal = oldBal + 100;
 
+    await fetch(`${SUPA_URL}/rest/v1/users`, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPA_KEY,
+        'Authorization': `Bearer ${SUPA_KEY}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'resolution=merge-duplicates'
+      },
+      body: JSON.stringify({ id: userId, balance: newBal })
+    });
+
+    await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text: `TEST OK: ${oldBal} -> ${newBal}` })
+    });
+  } catch(e) {}
+  return res.status(200).end();
+}
+// --- KARSHEN TESTPAY ---
     const txt = `Welcome to RealReferral! 🎉${refMsg}\nYour ID: ${userId}\nBalance: 50 Coins 💎\n\nYour Referral Link:\nhttps://t.me/realreferralAdsbot?start=${userId}\n\nShare & earn 5 Coins per invite!\n\nTap below to open App!`;
 
     await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`,{

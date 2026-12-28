@@ -4,9 +4,10 @@ const bot = new Telegraf(process.env.BOT_TOKEN || 'MISSING');
 
 let supa = null;
 try {
-  if (process.env.SUPABASE_URL && process.env.SUPABASE_KEY) {
+  const SUPABASE_URL = process.env.SUPABASE_URL || 'https://hgdxkzzgzmiropkrdfhm.supabase.co';
+  if (SUPABASE_URL && process.env.SUPABASE_KEY) {
     const { createClient } = require('@supabase/supabase-js');
-    supa = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
+    supa = createClient(SUPABASE_URL, process.env.SUPABASE_KEY);
   }
 } catch (e) {
   console.log('SUPABASE ERROR:', e.message);
@@ -85,19 +86,15 @@ bot.on('successful_payment', async (ctx) => {
 });
 
 module.exports = async (req, res) => {
-  console.log('REQUEST ISO:', req.method, JSON.stringify(req.body || {}));
-
   if (req.method === 'GET') {
     return res.status(200).send(
-      'Bot running | BOT_TOKEN: ' + (process.env.BOT_TOKEN ? 'YES len=' + process.env.BOT_TOKEN.length : 'MISSING') +
-      ' | SUPABASE_URL: ' + (process.env.SUPABASE_URL ? 'YES' : 'MISSING') +
+      'Bot running | BOT_TOKEN: ' + (process.env.BOT_TOKEN ? 'YES' : 'MISSING') +
       ' | SUPABASE_KEY: ' + (process.env.SUPABASE_KEY ? 'YES' : 'MISSING')
     );
   }
 
   try {
     await bot.handleUpdate(req.body);
-    console.log('HANDLEUPDATE YA GAMA LAFIYA');
   } catch (e) {
     console.log('ERROR:', e.message);
   }
